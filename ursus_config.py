@@ -13,8 +13,17 @@ config.html_url_extension = ""
 config.minify_js = True
 config.minify_css = True
 
+config.context_processors = [
+    "extensions.context_processors.videos.MarkdownProcessor" if p == "ursus.context_processors.markdown.MarkdownProcessor" else p
+    for p in config.context_processors
+]
 config.context_processors.append("ursus.context_processors.git_date.GitDateProcessor")
 config.context_processors.append("extensions.context_processors.notes_images.NoteImagesProcessor")
+
+config.renderers.insert(
+    config.renderers.index("ursus.renderers.static.ArchiveRenderer") + 1,
+    "extensions.renderers.videos.VideoRenderer",
+)
 
 config.context_globals = {
     "now": datetime.now(),
@@ -48,6 +57,7 @@ config.image_transforms = {
 config.linters = [
     "ursus.linters.footnotes.OrphanFootnotesLinter",
     "ursus.linters.images.UnusedImagesLinter",
+    "extensions.linters.unused_videos.UnusedVideosLinter",
     "extensions.linters.internal_links.MarkdownInternalLinksLinter",
     "ursus.linters.markdown.MarkdownLinkTextsLinter",
     "ursus.linters.markdown.MarkdownLinkTitlesLinter",
