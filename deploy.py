@@ -14,11 +14,19 @@ import requests
 
 OUTPUT_DIR = Path(__file__).parent / "output"
 
-logging.basicConfig(level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S")
+logging.basicConfig(
+    level=logging.INFO, format="%(asctime)s %(message)s", datefmt="%H:%M:%S"
+)
 logger = logging.getLogger(__name__)
 
 CLOUDFLARE_ACCOUNT_ID = os.environ["CLOUDFLARE_ACCOUNT_ID"]
 CLOUDFLARE_API_TOKEN = os.environ["CLOUDFLARE_API_TOKEN"]
+CLOUDFLARE_ZONE_ID = os.environ["CLOUDFLARE_ZONE_ID"]
+NEW_POST_FORM_PASSWORD = os.environ["NEW_POST_FORM_PASSWORD"]
+GH_PERSONAL_ACCESS_TOKEN = os.environ["GH_PERSONAL_ACCESS_TOKEN"]
+
+PUBLISH_WORKER_NAME = "nicolasbouliane-publish"
+PUBLISH_ROUTE = "nicolasbouliane.com/api/*"
 
 session = requests.Session()
 session.headers["Authorization"] = f"Bearer {CLOUDFLARE_API_TOKEN}"
@@ -86,7 +94,10 @@ def publish(completion_token):
         "compatibility_date": "2026-11-09",
         "assets": {
             "jwt": completion_token,
-            "config": {"html_handling": "drop-trailing-slash", "not_found_handling": "404-page"},
+            "config": {
+                "html_handling": "drop-trailing-slash",
+                "not_found_handling": "404-page",
+            },
         },
     }
     cloudflare_request(
@@ -103,15 +114,70 @@ def enable_subdomain():
         f"/accounts/{CLOUDFLARE_ACCOUNT_ID}/workers/scripts/nicolasbouliane/subdomain",
         json={"enabled": True, "previews_enabled": False},
     )
-    account = cloudflare_request("GET", f"/accounts/{CLOUDFLARE_ACCOUNT_ID}/workers/subdomain")
+    account = cloudflare_request(
+        "GET", f"/accounts/{CLOUDFLARE_ACCOUNT_ID}/workers/subdomain"
+    )
     return f"https://nicolasbouliane.{account['subdomain']}.workers.dev"
+
+
+def deploy_publish_worker():
+    logger.info("uploading publish worker script")
+    metadata = {
+        "main_module": "publish.js",
+        "compatibility_date": "2026-11-09",
+        "bindings": [
+            {
+                "type": "secret_text",
+                "name": "NEW_POST_FORM_PASSWORD",
+                "text": NEW_POST_FORM_PASSWORD,
+            },
+            {
+                "type": "secret_text",
+                "name": "GH_PERSONAL_ACCESS_TOKEN",
+                "text": GH_PERSONAL_ACCESS_TOKEN,
+            },
+        ],
+    }
+    cloudflare_request(
+        "PUT",
+        f"/accounts/{CLOUDFLARE_ACCOUNT_ID}/workers/scripts/{PUBLISH_WORKER_NAME}",
+        files={
+            "metadata": (None, json.dumps(metadata), "application/json"),
+            "publish.js": (
+                "publish.js",
+                (Path(__file__).parent / "worker" / "publish.js").read_bytes(),
+                "application/javascript+module",
+            ),
+        },
+    )
+
+    routes = cloudflare_request("GET", f"/zones/{CLOUDFLARE_ZONE_ID}/workers/routes")
+    existing = next((r for r in routes if r["pattern"] == PUBLISH_ROUTE), None)
+    if existing is None:
+        logger.info("creating route %s", PUBLISH_ROUTE)
+        cloudflare_request(
+            "POST",
+            f"/zones/{CLOUDFLARE_ZONE_ID}/workers/routes",
+            json={"pattern": PUBLISH_ROUTE, "script": PUBLISH_WORKER_NAME},
+        )
+    elif existing.get("script") != PUBLISH_WORKER_NAME:
+        logger.info("updating route %s -> %s", PUBLISH_ROUTE, PUBLISH_WORKER_NAME)
+        cloudflare_request(
+            "PUT",
+            f"/zones/{CLOUDFLARE_ZONE_ID}/workers/routes/{existing['id']}",
+            json={"pattern": PUBLISH_ROUTE, "script": PUBLISH_WORKER_NAME},
+        )
 
 
 def main():
     build()
     logger.info("hashing output")
     manifest, hash_to_path = build_manifest()
-    logger.info("  %d files, %.1f MB", len(manifest), sum(e["size"] for e in manifest.values()) / 1e6)
+    logger.info(
+        "  %d files, %.1f MB",
+        len(manifest),
+        sum(e["size"] for e in manifest.values()) / 1e6,
+    )
 
     session_resp = cloudflare_request(
         "POST",
@@ -121,13 +187,19 @@ def main():
     jwt = session_resp["jwt"]
     buckets = session_resp.get("buckets") or []
     if buckets:
-        logger.info("uploading %d files in %d buckets", sum(len(b) for b in buckets), len(buckets))
+        logger.info(
+            "uploading %d files in %d buckets",
+            sum(len(b) for b in buckets),
+            len(buckets),
+        )
         jwt = upload_buckets(jwt, buckets, hash_to_path)
     else:
         logger.info("all files already cached")
 
     publish(jwt)
     logger.info("deployed: %s", enable_subdomain())
+
+    deploy_publish_worker()
 
 
 if __name__ == "__main__":

@@ -1,0 +1,162 @@
+{% extends "_layout.html" %}
+{% set metatitle = "New note" %}
+
+{% block postHead %}
+    <meta name="robots" content="noindex, nofollow">
+{% endblock %}
+
+{% block content %}
+    <article>
+        <form id="publish-form" autocomplete="off">
+            <h2>Publish a new note</h2>
+
+            <div class="form-group">
+                <label for="field-password">Password</label>
+                <input type="password" id="field-password" name="password" required>
+            </div>
+
+            <div class="form-group">
+                <label for="field-body">Body</label>
+                <textarea id="field-body" name="body" rows="8" placeholder="Write something…"></textarea>
+            </div>
+
+            <div class="form-group">
+                <label for="field-images">Images</label>
+                <input type="file" id="field-images" name="images" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" multiple>
+            </div>
+
+            <output class="form-group" id="image-list-group" hidden>
+                <label>Previews</label>
+                <div id="image-list"></div>
+            </output>
+
+            <button type="submit">Publish</button>
+        </form>
+
+        <output id="publish-result" aria-live="polite"></output>
+
+        <script type="module">
+            const MAX_EDGE = 2000;
+
+            const form = document.getElementById("publish-form");
+            const fileInput = form.elements.images;
+            const listEl = document.getElementById("image-list");
+            const groupEl = document.getElementById("image-list-group");
+            const resultEl = document.getElementById("publish-result");
+
+            let items = [];
+
+            fileInput.addEventListener("change", () => {
+                items.forEach(item => URL.revokeObjectURL(item.url));
+                const bodyEl = form.elements.body;
+                const refs = Array.from(bodyEl.value.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)).map(m => m[1]);
+                let appended = "";
+                items = Array.from(fileInput.files).map((file, i) => {
+                    const ext = file.type === "image/png" ? "png" : "jpg";
+                    let name;
+                    if (i < refs.length) {
+                        name = refs[i].replace(/\.[^.]+$/, "") + "." + ext;
+                        if (name !== refs[i]) {
+                            bodyEl.value = bodyEl.value.replace(`](${refs[i]})`, `](${name})`);
+                        }
+                    } else {
+                        name = sanitize(file.name).replace(/\.[^.]+$/, "") + "." + ext;
+                        appended += `\n![](${name})`;
+                    }
+                    return { file, name, url: URL.createObjectURL(file) };
+                });
+                if (appended) {
+                    const base = bodyEl.value.trim() ? bodyEl.value.trimEnd() + "\n\n" : "";
+                    bodyEl.value = base + appended.trimStart();
+                }
+                render();
+            });
+
+            form.addEventListener("submit", async (e) => {
+                e.preventDefault();
+                const password = form.elements.password.value;
+                const body = form.elements.body.value.trim();
+                if (!password) return say("error", "Password is required.");
+                if (!body && items.length === 0) return say("error", "Add some text or an image.");
+
+                const submitBtn = form.querySelector('button[type="submit"]');
+                submitBtn.disabled = true;
+                say("info", "Resizing and uploading…");
+
+                try {
+                    const blobs = await Promise.all(items.map(({ file }) => resize(file)));
+                    const fd = new FormData();
+                    fd.append("password", password);
+                    fd.append("body", body);
+                    items.forEach(({ name }, i) => {
+                        fd.append("image", blobs[i], name);
+                        fd.append("imagename", name);
+                    });
+
+                    const res = await fetch("/api/note", { method: "POST", body: fd });
+                    const data = await res.json();
+                    if (!res.ok) {
+                        say("error", data.error);
+                    } else {
+                        say(
+                            "success",
+                            `Published <code>${data.note}</code>. <a href="${data.commit_url}" target="_blank" rel="noopener">View commit</a>.`,
+                        );
+                        form.reset();
+                        items.forEach(item => URL.revokeObjectURL(item.url));
+                        items = [];
+                        render();
+                    }
+                } catch (err) {
+                    say("error", err.message || String(err));
+                } finally {
+                    submitBtn.disabled = false;
+                }
+            });
+
+            function render() {
+                groupEl.hidden = items.length === 0;
+                listEl.innerHTML = "";
+                items.forEach((item, i) => {
+                    const figure = document.createElement("figure");
+                    const img = document.createElement("img");
+                    img.src = item.url;
+                    img.alt = `Preview of ${item.name}`;
+                    const caption = document.createElement("figcaption");
+                    const input = document.createElement("input");
+                    input.type = "text";
+                    input.value = item.name;
+                    input.addEventListener("input", () => { items[i].name = sanitize(input.value); });
+                    input.addEventListener("blur", () => { input.value = items[i].name; });
+                    const size = document.createElement("small");
+                    size.textContent = ` (${(item.file.size / 1024).toFixed(0)} KB)`;
+                    caption.append(input, size);
+                    figure.append(img, caption);
+                    listEl.append(figure);
+                });
+            }
+
+            async function resize(file) {
+                const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+                const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+                const w = Math.round(bitmap.width * scale);
+                const h = Math.round(bitmap.height * scale);
+                const canvas = new OffscreenCanvas(w, h);
+                const ctx = canvas.getContext("2d");
+                ctx.drawImage(bitmap, 0, 0, w, h);
+                bitmap.close();
+                const type = file.type === "image/png" ? "image/png" : "image/jpeg";
+                return canvas.convertToBlob({ type, quality: 0.9 });
+            }
+
+            function sanitize(name) {
+                return name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9.-]/g, "").replace(/-+/g, "-");
+            }
+
+            function say(kind, html) {
+                resultEl.className = kind;
+                resultEl.innerHTML = html;
+            }
+        </script>
+    </article>
+{% endblock %}
