@@ -173,7 +173,7 @@ footer{
     text-align: center;
 }
 
-p, ul, ol, details, main nav, blockquote, pre, form { margin: var(--spacing-text-l) 0; }
+p, ul, ol, details, main nav, blockquote, pre, form{ margin: var(--spacing-text-l) 0; }
 
 li {
     padding-left: 1em;
@@ -258,6 +258,12 @@ blockquote {
     line-height: 1.4em;
 
     p { margin: var(--spacing-text-s) 0; }
+}
+
+hr{
+    border: none;
+    border-top: var(--border-light);
+    margin: calc(var(--spacing-text-l) + 0.5lh) 0;
 }
 
 form{
@@ -404,18 +410,22 @@ figure, :not(figure) > picture, :not(figure, picture) > img, video {
     margin-left: calc(var(--page-borders) * -1);
 }
 
-img, video {
-    max-width: 100%;
-    height: auto;
+img, video{
     display: block;
+    height: auto;
     border-radius: var(--border-radius);
-    margin: 0 auto;
+    
     box-shadow: var(--box-shadow);
     grid-row-start: 1;
     grid-column-end: span 1000;
     color: var(--color-text-light);
 
     &[src*="/illustrations/"] { box-shadow: none; }
+}
+
+img{
+    max-width: 100%;
+    margin: 0 auto;
 }
 
 figcaption {
