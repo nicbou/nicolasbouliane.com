@@ -1,4 +1,4 @@
-const GITHUB_REPO_PATH = "/repos/NicolasBouliane/source";
+const GITHUB_REPO_PATH = "/repos/nicbou/nicolasbouliane.com";
 const AUTHOR_NAME = "Nicolas Bouliane";
 const AUTHOR_EMAIL = "contact@nicolasbouliane.com";
 

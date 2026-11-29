@@ -125,6 +125,7 @@ def deploy_publish_worker():
     metadata = {
         "main_module": "publish.js",
         "compatibility_date": "2026-11-09",
+        "observability": {"enabled": True},
         "bindings": [
             {
                 "type": "secret_text",
