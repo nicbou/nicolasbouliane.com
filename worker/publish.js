@@ -75,8 +75,8 @@ export default {
                 commit_url: newCommit.html_url,
             });
         } catch (error) {
-            console.error("publish failed", error);
-            return jsonResponse(502, { error: "Upstream error" });
+            console.error(`publish failed: ${error.message}\n${error.stack}`);
+            return jsonResponse(502, { error: `Upstream error: ${error.message}` });
         }
     },
 };
