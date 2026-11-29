@@ -55,13 +55,15 @@
                     const ext = file.type === "image/png" ? "png" : "jpg";
                     let name;
                     if (i < refs.length) {
-                        name = refs[i].replace(/\.[^.]+$/, "") + "." + ext;
-                        if (name !== refs[i]) {
-                            bodyEl.value = bodyEl.value.replace(`](${refs[i]})`, `](${name})`);
+                        const refName = refs[i].replace(/^\/images\//, "");
+                        name = refName.replace(/\.[^.]+$/, "") + "." + ext;
+                        const newRef = `/images/${name}`;
+                        if (newRef !== refs[i]) {
+                            bodyEl.value = bodyEl.value.replace(`](${refs[i]})`, `](${newRef})`);
                         }
                     } else {
                         name = sanitize(file.name).replace(/\.[^.]+$/, "") + "." + ext;
-                        appended += `\n![](${name})`;
+                        appended += `\n![](/images/${name})`;
                     }
                     return { file, name, url: URL.createObjectURL(file) };
                 });
