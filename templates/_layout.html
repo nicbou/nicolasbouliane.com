@@ -51,5 +51,25 @@
       li.classList.toggle('checked');
     })
   });
+
+  /* Autoplay videos once when they come into view (muted). Click to play/pause. */
+  const videoObserver = new IntersectionObserver((entries) => {
+    entries.forEach(entry => {
+      if (entry.isIntersecting) {
+        entry.target.play();
+        videoObserver.unobserve(entry.target);
+      }
+    });
+  }, { threshold: 0.5 });
+
+  document.querySelectorAll('video').forEach(video => {
+    video.removeAttribute('controls');
+    video.muted = true;
+    video.addEventListener('click', () => {
+      if (video.paused) video.play();
+      else video.pause();
+    });
+    videoObserver.observe(video);
+  });
 </script>
 </html>

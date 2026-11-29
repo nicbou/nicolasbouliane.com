@@ -16,7 +16,7 @@ def is_video(path: Path) -> bool:
 def make_video_element(
     context: Context, entry_uri: EntryURI, img_attrs={}, a_attrs=None, sizes=None
 ) -> ElementTree.Element:
-    return ElementTree.Element("video", attrib={"src": f"{config.site_url}/{entry_uri}"})
+    return ElementTree.Element("video", attrib={"src": f"{config.site_url}/{entry_uri}", "controls": ""})
 
 
 def make_figure_video_element(
