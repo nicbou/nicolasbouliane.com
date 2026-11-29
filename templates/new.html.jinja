@@ -10,10 +10,7 @@
         <form id="publish-form" autocomplete="off">
             <h2>Publish a new note</h2>
 
-            <div class="form-group">
-                <label for="field-password">Password</label>
-                <input type="password" id="field-password" name="password" required>
-            </div>
+            <output class="form-messages" aria-live="assertive"></output>
 
             <div class="form-group">
                 <label for="field-body">Body</label>
@@ -30,10 +27,13 @@
                 <div id="image-list"></div>
             </output>
 
+            <div class="form-group">
+                <label for="field-password">Password</label>
+                <input type="password" id="field-password" name="password" required>
+            </div>
+
             <button type="submit">Publish</button>
         </form>
-
-        <output id="publish-result" aria-live="polite"></output>
 
         <script type="module">
             const MAX_EDGE = 2000;
@@ -42,7 +42,7 @@
             const fileInput = form.elements.images;
             const listEl = document.getElementById("image-list");
             const groupEl = document.getElementById("image-list-group");
-            const resultEl = document.getElementById("publish-result");
+            const messagesEl = document.querySelector(".form-messages");
 
             let items = [];
 
@@ -66,8 +66,9 @@
                     return { file, name, url: URL.createObjectURL(file) };
                 });
                 if (appended) {
-                    const base = bodyEl.value.trim() ? bodyEl.value.trimEnd() + "\n\n" : "";
-                    bodyEl.value = base + appended.trimStart();
+                    const end = bodyEl.value.length;
+                    const sep = bodyEl.value ? "\n\n" : "";
+                    bodyEl.setRangeText(sep + appended.trimStart(), end, end, "preserve");
                 }
                 render();
             });
@@ -76,12 +77,11 @@
                 e.preventDefault();
                 const password = form.elements.password.value;
                 const body = form.elements.body.value.trim();
-                if (!password) return say("error", "Password is required.");
-                if (!body && items.length === 0) return say("error", "Add some text or an image.");
+                if (!password) return showMessage("Password is required.", "error");
+                if (!body && items.length === 0) return showMessage("Add some text or an image.", "error");
 
                 const submitBtn = form.querySelector('button[type="submit"]');
                 submitBtn.disabled = true;
-                say("info", "Resizing and uploading…");
 
                 try {
                     const blobs = await Promise.all(items.map(({ file }) => resize(file)));
@@ -94,21 +94,22 @@
                     });
 
                     const res = await fetch("/api/note", { method: "POST", body: fd });
-                    const data = await res.json();
+                    const data = await res.json().catch(() => null);
+
                     if (!res.ok) {
-                        say("error", data.error);
+                        const detail = data?.error || `HTTP ${res.status} ${res.statusText || "no error message"}`;
+                        showMessage(`Publish failed: ${detail}`, "error");
+                    } else if (!data || !data.note) {
+                        showMessage(`Publish failed: server returned an unexpected response (HTTP ${res.status}).`, "error");
                     } else {
-                        say(
-                            "success",
-                            `Published <code>${data.note}</code>. <a href="${data.commit_url}" target="_blank" rel="noopener">View commit</a>.`,
-                        );
+                        showMessage(`Published ${data.note}.`, "success");
                         form.reset();
                         items.forEach(item => URL.revokeObjectURL(item.url));
                         items = [];
                         render();
                     }
                 } catch (err) {
-                    say("error", err.message || String(err));
+                    showMessage(`Network or browser error: ${err.message || String(err)}`, "error");
                 } finally {
                     submitBtn.disabled = false;
                 }
@@ -153,9 +154,10 @@
                 return name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9.-]/g, "").replace(/-+/g, "-");
             }
 
-            function say(kind, html) {
-                resultEl.className = kind;
-                resultEl.innerHTML = html;
+            function showMessage(text, type = "") {
+                messagesEl.className = `form-messages ${type}`;
+                messagesEl.textContent = text;
+                messagesEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
             }
         </script>
     </article>

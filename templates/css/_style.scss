@@ -286,6 +286,12 @@ form{
         }
     }
 
+    .form-messages{
+        &.error{
+            color: var(--color-link);
+        }
+    }
+
     label{
         color: var(--color-text-strong);
     }
@@ -391,14 +397,14 @@ article {
     }
 }
 
-figure, :not(figure) > picture, :not(figure, picture) > img {
+figure, :not(figure) > picture, :not(figure, picture) > img, video {
     display: block;
     margin: var(--spacing-text-l) 0;
     width: unquote("min(calc(100% + 2 * var(--page-borders)), 100vw)");
     margin-left: calc(var(--page-borders) * -1);
 }
 
-img {
+img, video {
     max-width: 100%;
     height: auto;
     display: block;
