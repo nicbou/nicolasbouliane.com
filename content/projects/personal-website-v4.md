@@ -7,14 +7,14 @@ tags:
     - highlights
 ---
 
-I rebuilt my website again. I chose a simple design and simple tech.
+I have rebuilt my website again. This time, I went with a simple design and simple tech.
 
-The previous iteration of this blog was over-engineered. I used a heavy CMS with too many moving parts that demanded too much upkeep.
+[The previous iteration](/projects/personal-website-v3) was over-engineered. It used a heavy CMS. It had too many moving parts and demanded too much upkeep.
 
 ![Flower with deep roots](/images/illustrations/flower-deep-roots.png)
 
-Now, it's built with [a static site generator I made](/projects/ursus). It swallows [a bunch of markdown files](https://github.com/nicbou/nicolasbouliane.com/tree/master/content) and spits out a static website. I put those files on a server, and I get a simple, fast, zero-maintenance website. I can just forget that it's there and it will run until I stop paying the hosting bill.
+My personal website runs on [the same static site generator](/projects/ursus) as [All About Berlin](/projects/all-about-berlin). It swallows [markdown files](https://github.com/nicbou/nicolasbouliane.com/tree/master/content) and spits out a website. I host those files for free on CloudFlare Pages. It just runs there forever with zero maintenance.
 
-I built something that would just work and require as little attention as possible. It's [calm technology](https://calmtech.com/). It reflects [my changing relationship with technology](/blog/silence).
+I wanted something that just works, and that requires as little attention as possible. It's [calm technology](https://calmtech.com/) in the purest sense. It reflects [my changing relationship with technology](/blog/silence).
 
-I kept the design simple and readable. It's inspired by Maggie Appleton's digital garden, from which it borrows a few colours.
+I have kept the design simple and readable. It's inspired by Maggie Appleton's digital garden, from which it borrows a few colours.
