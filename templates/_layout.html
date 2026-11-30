@@ -65,6 +65,8 @@
   document.querySelectorAll('video').forEach(video => {
     video.removeAttribute('controls');
     video.muted = true;
+    video.setAttribute('playsinline', '');
+    video.setAttribute('webkit-playsinline', '');
     video.addEventListener('click', () => {
       if (video.paused) video.play();
       else video.pause();
