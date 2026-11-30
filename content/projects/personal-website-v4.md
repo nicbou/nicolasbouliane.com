@@ -3,6 +3,8 @@ title: Personal website 4.0
 description: The fourth iteration of my personal website, built with ursus.
 date_created: 2023-04-10
 repo_url: https://nicolasbouliane.com
+tags:
+    - highlights
 ---
 
 I rebuilt my website again. I chose a simple design and simple tech.
