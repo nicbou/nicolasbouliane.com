@@ -6,161 +6,185 @@
 {% endblock %}
 
 {% block content %}
-    <article>
-        <form id="publish-form" autocomplete="off">
+    <article id="app">
+        <form @submit.prevent="submit" autocomplete="off">
             <h2>Publish a new note</h2>
 
-            <output class="form-messages" aria-live="assertive"></output>
+            <output class="form-messages" aria-live="assertive" :class="message.type" v-text="message.text"></output>
 
             <div class="form-group">
-                <label for="field-body">Body</label>
-                <textarea id="field-body" name="body" rows="8" placeholder="Write something…"></textarea>
+                <label for="field-template">Template</label>
+                <select id="field-template" v-model="template">
+                    <option value="none">No template</option>
+                    <option value="quote">Quote</option>
+                </select>
             </div>
 
-            <div class="form-group">
-                <label for="field-images">Images</label>
-                <input type="file" id="field-images" name="images" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" multiple>
+            <div v-if="template === 'none'">
+                <div class="form-group">
+                    <label for="field-body">Body</label>
+                    <textarea id="field-body" v-model="body" rows="8" placeholder="Write something…"></textarea>
+                </div>
+
+                <div class="form-group">
+                    <label for="field-images">Images</label>
+                    <input type="file" id="field-images" ref="images" @change="onImageChange" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" multiple>
+                </div>
+
+                <div class="form-group" v-if="items.length">
+                    <label>Previews</label>
+                    <div>
+                        <figure v-for="(item, i) in items" :key="item.url">
+                            <img :src="item.url" :alt="'Preview of ' + item.name">
+                            <figcaption>
+                                <input type="text" :value="item.name" @input="renameItem(i, $event.target.value)">
+                                <small v-text="' (' + Math.round(item.file.size / 1024) + ' KB)'"></small>
+                            </figcaption>
+                        </figure>
+                    </div>
+                </div>
             </div>
 
-            <output class="form-group" id="image-list-group" hidden>
-                <label>Previews</label>
-                <div id="image-list"></div>
-            </output>
+            <div v-else-if="template === 'quote'">
+                <div class="form-group">
+                    <label for="field-quote">Quote</label>
+                    <textarea id="field-quote" v-model="quote" rows="6" required></textarea>
+                </div>
+                <div class="form-group">
+                    <label for="field-author">Name</label>
+                    <input type="text" id="field-author" v-model="author" required>
+                </div>
+                <div class="form-group">
+                    <label for="field-url">URL (optional)</label>
+                    <input type="url" id="field-url" v-model="url">
+                </div>
+            </div>
 
             <div class="form-group">
                 <label for="field-password">Password</label>
-                <input type="password" id="field-password" name="password" required>
+                <input type="password" id="field-password" v-model="password" required>
             </div>
 
-            <button type="submit">Publish</button>
+            <button type="submit" :disabled="submitting">Publish</button>
         </form>
-
-        <script type="module">
-            const MAX_EDGE = 2000;
-
-            const form = document.getElementById("publish-form");
-            const fileInput = form.elements.images;
-            const listEl = document.getElementById("image-list");
-            const groupEl = document.getElementById("image-list-group");
-            const messagesEl = document.querySelector(".form-messages");
-
-            let items = [];
-
-            fileInput.addEventListener("change", () => {
-                items.forEach(item => URL.revokeObjectURL(item.url));
-                const bodyEl = form.elements.body;
-                const refs = Array.from(bodyEl.value.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)).map(m => m[1]);
-                let appended = "";
-                items = Array.from(fileInput.files).map((file, i) => {
-                    const ext = file.type === "image/png" ? "png" : "jpg";
-                    let name;
-                    if (i < refs.length) {
-                        const refName = refs[i].replace(/^\/images\//, "");
-                        name = refName.replace(/\.[^.]+$/, "") + "." + ext;
-                        const newRef = `/images/${name}`;
-                        if (newRef !== refs[i]) {
-                            bodyEl.value = bodyEl.value.replace(`](${refs[i]})`, `](${newRef})`);
-                        }
-                    } else {
-                        name = sanitize(file.name).replace(/\.[^.]+$/, "") + "." + ext;
-                        appended += `\n![](/images/${name})`;
-                    }
-                    return { file, name, url: URL.createObjectURL(file) };
-                });
-                if (appended) {
-                    const end = bodyEl.value.length;
-                    const sep = bodyEl.value ? "\n\n" : "";
-                    bodyEl.setRangeText(sep + appended.trimStart(), end, end, "preserve");
-                }
-                render();
-            });
-
-            form.addEventListener("submit", async (e) => {
-                e.preventDefault();
-                const password = form.elements.password.value;
-                const body = form.elements.body.value.trim();
-                if (!password) return showMessage("Password is required.", "error");
-                if (!body && items.length === 0) return showMessage("Add some text or an image.", "error");
-
-                const submitBtn = form.querySelector('button[type="submit"]');
-                submitBtn.disabled = true;
-
-                try {
-                    const blobs = await Promise.all(items.map(({ file }) => resize(file)));
-                    const fd = new FormData();
-                    fd.append("password", password);
-                    fd.append("body", body);
-                    items.forEach(({ name }, i) => {
-                        fd.append("image", blobs[i], name);
-                        fd.append("imagename", name);
-                    });
-
-                    const res = await fetch("/api/note", { method: "POST", body: fd });
-                    const data = await res.json().catch(() => null);
-
-                    if (!res.ok) {
-                        const detail = data?.error || `HTTP ${res.status} ${res.statusText || "no error message"}`;
-                        showMessage(`Publish failed: ${detail}`, "error");
-                    } else if (!data || !data.note) {
-                        showMessage(`Publish failed: server returned an unexpected response (HTTP ${res.status}).`, "error");
-                    } else {
-                        showMessage(`Published ${data.note}.`, "success");
-                        form.reset();
-                        items.forEach(item => URL.revokeObjectURL(item.url));
-                        items = [];
-                        render();
-                    }
-                } catch (err) {
-                    showMessage(`Network or browser error: ${err.message || String(err)}`, "error");
-                } finally {
-                    submitBtn.disabled = false;
-                }
-            });
-
-            function render() {
-                groupEl.hidden = items.length === 0;
-                listEl.innerHTML = "";
-                items.forEach((item, i) => {
-                    const figure = document.createElement("figure");
-                    const img = document.createElement("img");
-                    img.src = item.url;
-                    img.alt = `Preview of ${item.name}`;
-                    const caption = document.createElement("figcaption");
-                    const input = document.createElement("input");
-                    input.type = "text";
-                    input.value = item.name;
-                    input.addEventListener("input", () => { items[i].name = sanitize(input.value); });
-                    input.addEventListener("blur", () => { input.value = items[i].name; });
-                    const size = document.createElement("small");
-                    size.textContent = ` (${(item.file.size / 1024).toFixed(0)} KB)`;
-                    caption.append(input, size);
-                    figure.append(img, caption);
-                    listEl.append(figure);
-                });
-            }
-
-            async function resize(file) {
-                const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-                const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-                const w = Math.round(bitmap.width * scale);
-                const h = Math.round(bitmap.height * scale);
-                const canvas = new OffscreenCanvas(w, h);
-                const ctx = canvas.getContext("2d");
-                ctx.drawImage(bitmap, 0, 0, w, h);
-                bitmap.close();
-                const type = file.type === "image/png" ? "image/png" : "image/jpeg";
-                return canvas.convertToBlob({ type, quality: 0.9 });
-            }
-
-            function sanitize(name) {
-                return name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9.-]/g, "").replace(/-+/g, "-");
-            }
-
-            function showMessage(text, type = "") {
-                messagesEl.className = `form-messages ${type}`;
-                messagesEl.textContent = text;
-                messagesEl.scrollIntoView({ behavior: "smooth", block: "nearest" });
-            }
-        </script>
     </article>
+
+    <script>{% include '/_vue.min.js' %}</script>
+
+    {% queueJs %}
+        const MAX_EDGE = 2000;
+
+        function sanitize(name) {
+            return name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9.-]/g, "").replace(/-+/g, "-");
+        }
+
+        async function resize(file) {
+            const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
+            const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
+            const w = Math.round(bitmap.width * scale);
+            const h = Math.round(bitmap.height * scale);
+            const canvas = new OffscreenCanvas(w, h);
+            canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
+            bitmap.close();
+            const type = file.type === "image/png" ? "image/png" : "image/jpeg";
+            return canvas.convertToBlob({ type, quality: 0.9 });
+        }
+
+        new Vue({
+            el: "#app",
+            data: {
+                template: "none",
+                body: "",
+                quote: "",
+                author: "",
+                url: "",
+                password: "",
+                items: [],
+                submitting: false,
+                message: { text: "", type: "" },
+            },
+            methods: {
+                onImageChange(event) {
+                    const files = Array.from(event.target.files);
+                    if (!files.length) return;
+                    this.items.forEach(item => URL.revokeObjectURL(item.url));
+                    const refs = Array.from(this.body.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)).map(m => m[1]);
+                    let appended = "";
+                    this.items = files.map((file, i) => {
+                        const ext = file.type === "image/png" ? "png" : "jpg";
+                        let name;
+                        if (i < refs.length) {
+                            const refName = refs[i].replace(/^\/images\//, "");
+                            name = refName.replace(/\.[^.]+$/, "") + "." + ext;
+                            const newRef = `/images/${name}`;
+                            if (newRef !== refs[i]) {
+                                this.body = this.body.replace(`](${refs[i]})`, `](${newRef})`);
+                            }
+                        } else {
+                            name = sanitize(file.name).replace(/\.[^.]+$/, "") + "." + ext;
+                            appended += `\n![](/images/${name})`;
+                        }
+                        return { file, name, url: URL.createObjectURL(file) };
+                    });
+                    if (appended) {
+                        const sep = this.body ? "\n\n" : "";
+                        this.body = this.body + sep + appended.trimStart();
+                    }
+                },
+                renameItem(i, value) {
+                    this.items[i].name = sanitize(value);
+                },
+                buildBody() {
+                    if (this.template === "quote") {
+                        const paragraphs = this.quote.trim().split(/\n\s*\n/).map(p => `> "${p.replace(/\s+/g, " ").trim()}"`);
+                        const attribution = this.url ? `[${this.author}](${this.url})` : this.author;
+                        return `${paragraphs.join("\n\n")}\n\n> — ${attribution}`;
+                    }
+                    return this.body.trim();
+                },
+                async submit() {
+                    const body = this.buildBody();
+                    if (!body && this.items.length === 0) {
+                        this.message = { text: "Add some text or an image.", type: "error" };
+                        return;
+                    }
+
+                    this.submitting = true;
+                    try {
+                        const blobs = await Promise.all(this.items.map(({ file }) => resize(file)));
+                        const fd = new FormData();
+                        fd.append("password", this.password);
+                        fd.append("body", body);
+                        this.items.forEach(({ name }, i) => {
+                            fd.append("image", blobs[i], name);
+                            fd.append("imagename", name);
+                        });
+                        const res = await fetch("/api/note", { method: "POST", body: fd });
+                        const data = await res.json().catch(() => null);
+                        if (!res.ok) {
+                            const detail = data?.error || `HTTP ${res.status} ${res.statusText || "no error message"}`;
+                            this.message = { text: `Publish failed: ${detail}`, type: "error" };
+                        } else if (!data || !data.note) {
+                            this.message = { text: `Publish failed: server returned an unexpected response (HTTP ${res.status}).`, type: "error" };
+                        } else {
+                            this.message = { text: `Published ${data.note}.`, type: "success" };
+                            this.body = "";
+                            this.quote = "";
+                            this.author = "";
+                            this.url = "";
+                            this.items.forEach(item => URL.revokeObjectURL(item.url));
+                            this.items = [];
+                            if (this.$refs.images) this.$refs.images.value = "";
+                        }
+                    } catch (err) {
+                        this.message = { text: `Network or browser error: ${err.message || String(err)}`, type: "error" };
+                    } finally {
+                        this.submitting = false;
+                    }
+                },
+            },
+        });
+    {% endqueueJs %}
+
+    <script>{% alljs %}</script>
 {% endblock %}
