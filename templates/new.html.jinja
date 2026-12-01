@@ -7,7 +7,7 @@
 
 {% block content %}
     <article id="app">
-        <form @submit.prevent="submit" autocomplete="off">
+        <form @submit.prevent="submit">
             <h2>Publish a new note</h2>
 
             <output class="form-messages" aria-live="assertive" :class="message.type" v-text="message.text"></output>
@@ -23,7 +23,7 @@
             <div v-if="template === 'none'">
                 <div class="form-group">
                     <label for="field-body">Body</label>
-                    <textarea id="field-body" v-model="body" rows="8" placeholder="Write something…"></textarea>
+                    <textarea id="field-body" v-model="body" rows="8" placeholder="Write something…" autocomplete="off"></textarea>
                 </div>
 
                 <div class="form-group">
@@ -48,21 +48,21 @@
             <div v-else-if="template === 'quote'">
                 <div class="form-group">
                     <label for="field-quote">Quote</label>
-                    <textarea id="field-quote" v-model="quote" rows="6" required></textarea>
+                    <textarea id="field-quote" v-model="quote" rows="6" required autocomplete="off"></textarea>
                 </div>
                 <div class="form-group">
                     <label for="field-author">Name</label>
-                    <input type="text" id="field-author" v-model="author" required>
+                    <input type="text" id="field-author" v-model="author" required autocomplete="off">
                 </div>
                 <div class="form-group">
                     <label for="field-url">URL (optional)</label>
-                    <input type="url" id="field-url" v-model="url">
+                    <input type="url" id="field-url" v-model="url" autocomplete="off">
                 </div>
             </div>
 
             <div class="form-group">
                 <label for="field-password">Password</label>
-                <input type="password" id="field-password" v-model="password" required>
+                <input type="password" id="field-password" name="password" v-model="password" required autocomplete="current-password">
             </div>
 
             <button type="submit" :disabled="submitting">Publish</button>
