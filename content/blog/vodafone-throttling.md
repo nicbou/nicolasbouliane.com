@@ -6,9 +6,7 @@ tags:
     - reference
 ---
 
-I have a [home server](/projects/home-server) in Germany. When I accessed it from outside Europe, the connection speed slowed to a crawl. My server upload speed should be a few MB/s, but it got as slow as 30 KB/s.
-
-I reproduced this problem from dozens of locations in Nepal, India, Singapore, Malaysia and Morocco.
+I have a [home server](/projects/home-server) in Germany. When I accessed it from outside Europe, the connection speed slowed to a crawl. My server upload speed should be a few MB/s, but it got as slow as 30 KB/s. I reproduced this problem from dozens of locations in Nepal, India, Singapore, Malaysia and Morocco.
 
 This post was originally titled "Vodaphone is throttling your upload speed". It was wrong, and it stayed wrong for 2 years.
 
