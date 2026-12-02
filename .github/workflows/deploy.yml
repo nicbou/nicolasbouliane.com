@@ -14,6 +14,12 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # Restore each file's mtime to its last commit timestamp, so Ursus can
+      # tell which sources are actually newer than their build output.
+      - uses: chetan/git-restore-mtime-action@v2
 
       # Reuse previous build's output/ so Ursus can rebuild incrementally.
       - uses: actions/cache@v4
