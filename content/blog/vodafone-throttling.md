@@ -16,19 +16,17 @@ Now I have a magic chatbot that helps me diagnose problems and patiently answer 
 
 ---
 
-The problem, it turns out, was distance plus a tiny amount of packet loss. On long, international network routes, some packet loss is normal.[^2]
+It's rather wonderful that we hurl untold amounts of information halfway around the world at lightspeed, and hardly ever need to think about how it all happens. However, as Joel Spolsky famously wrote, "all non-trivial abstractions, to some degree, are leaky." Today, the abstraction has sprung a leak and I got to peek at the insane complexity of it all.
+
+The problem, it turns out, was distance plus a tiny amount of packet loss. On long network routes, you tend to lose more packets.[^2]
 
 Servers have different strategies to react to packet losses. My home server's [strategy](https://en.wikipedia.org/wiki/CUBIC_TCP) was to assume that packet losses are caused by congestion on the network.
 
-Concretely, it reacted by sharply cutting the connection speed, then slowly rebuilding it until it found a speed that works.[^3] This worked well when the packet losses were caused by an overwhelmed router; you just found a pace that it could handle.
+Concretely, my server reacted by sharply cutting the connection speed, then slowly rebuilding it until it found a speed that worked.[^3] This made sense in the 1990s, when packet loss was often caused by overwhelmed hardware. You just found a pace that it could handle. As hardware got better and routes got longer, that strategy became less effective.
 
-The time it takes for the connection speed to recover is proportional to your ping. If you are in Frankfurt, 10 milliseconds away, it takes n × 10 ms to return to normal speed. If you are in Kathmandu, 200 milliseconds away, it takes n × 200 ms.
+To make it worse, the time it takes for the connection speed to recover is proportional to your ping. If you are 10 milliseconds away in Frankfurt, it takes n × 10 ms to return to normal speed. If you are in Kathmandu, 200 milliseconds away, it takes n × 200 ms - 20 times longer!
 
-So to recap, on a longer route, we get more packet losses. We react to a packet loss by throttling the connection, *and* we take longer to return to normal speed. Our connection slows down more often and *stays* slow.
-
-It's rather wonderful that we hurl untold amounts of information halfway around the world at lightspeed, and hardly ever need to think about it all happens. However, as Joel Spolsky famously wrote, "all non-trivial abstractions, to some degree, are leaky." Today, the abstraction has sprung a leak and I got to peek at the insane complexity of it all.
-
-And I'm grateful for it.
+So to recap, on a longer route, we get more packet losses. We react to packet losses by throttling the connection. So on a longer route, we slow down more often *and* stay slow longer.
 
 ---
 
