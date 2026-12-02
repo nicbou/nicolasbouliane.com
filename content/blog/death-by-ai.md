@@ -41,6 +41,7 @@ I don't know where All About Berlin fits in that future.
 - [Big discussion on Hacker News](https://news.ycombinator.com/item?id=50542705)
 - [The Telegraph](https://www.telegraph.co.uk/business/2026/05/24/googles-plan-to-run-your-life-could-break-the-internet/)
 - [Forbes](https://www.forbes.com/sites/andymeek/2026/05/25/google-search-ai-overhaul-leaves-publishers-bracing-for-google-zero/)
+- [WELT](https://www.welt.de/kultur/medien/plus6b0d4a4b39eb86163fa2321a/google-schafft-das-googeln-ab-und-das-internet-wird-sterben.html)
 - [The Indicator by NPR](https://www.npr.org/2026/07/14/nx-s1-5891958/can-the-internet-survive-ai-summaries)
 - [Deutschlandfunk](https://www.deutschlandfunk.de/google-suche-offenes-web-100.html)
 - [The Ringer](https://www.theringer.com/2026/08/04/tech/google-search-ai-internet)
