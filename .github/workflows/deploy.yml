@@ -15,7 +15,13 @@ jobs:
     steps:
       - uses: actions/checkout@v7
         with:
+          # Fetch the full commit history. git-restore-mtime-action needs it
+          # to find the last commit that touched each file.
           fetch-depth: 0
+          # Skip downloading old file contents. Git fetches blobs on demand
+          # if a step ever needs them. The mtime action only reads commit
+          # and tree metadata, so this is safe and much faster.
+          filter: blob:none
 
       # Restore each file's mtime to its last commit timestamp, so Ursus can
       # tell which sources are actually newer than their build output.
