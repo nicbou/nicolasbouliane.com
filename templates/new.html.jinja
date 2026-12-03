@@ -23,7 +23,7 @@
             <div v-if="template === 'none'">
                 <div class="form-group">
                     <label for="field-body">Body</label>
-                    <textarea id="field-body" v-model="body" rows="8" placeholder="Write something…" autocomplete="off"></textarea>
+                    <textarea id="field-body" name="body" v-model="body" rows="8" placeholder="Write something…" autocomplete="off"></textarea>
                 </div>
 
                 <div class="form-group">
@@ -48,15 +48,15 @@
             <div v-else-if="template === 'quote'">
                 <div class="form-group">
                     <label for="field-quote">Quote</label>
-                    <textarea id="field-quote" v-model="quote" rows="6" required autocomplete="off"></textarea>
+                    <textarea id="field-quote" name="quote" v-model="quote" rows="6" required autocomplete="off"></textarea>
                 </div>
                 <div class="form-group">
                     <label for="field-author">Name</label>
-                    <input type="text" id="field-author" v-model="author" required autocomplete="off">
+                    <input type="text" id="field-author" name="author" v-model="author" required autocomplete="off">
                 </div>
                 <div class="form-group">
                     <label for="field-url">URL (optional)</label>
-                    <input type="url" id="field-url" v-model="url" autocomplete="off">
+                    <input type="url" id="field-url" name="url" v-model="url" autocomplete="off">
                 </div>
             </div>
 
