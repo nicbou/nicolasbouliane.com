@@ -20,7 +20,7 @@ Then I took a painting class, and we spent the first two hours making lines and 
 
 This got me to experiment more. *A lot more.* I have learned to slip up, cock up, blunder and bumble as a matter of course. Paper is cheap. Mistakes are part of the creative process. Failing means trying, and trying means learning and improving.
 
-![Multiple attempts at drawing the same subject](/images/illustrations/art-studies.png)
+![Multiple attempts at drawing the same subject](/images/illustrations/sketches-multiple-attempts.png)
 
 And boy did I improve! This change in perspective made me less risk-averse. It made me try new techniques and tackle bolder subjects. It made me practice more, and my skills have developed at a staggering pace.
 
@@ -37,19 +37,25 @@ When [I made stickers](/projects/stickers) of one of my doodles, they started sh
 
 We tend to compare ourselves to the very best in our field. Sometimes it's good to appreciate how far along you have come, and not just how far from the summit you still are.
 
+![Sketch of Gamcheon, Seoul](/images/illustrations/sketch-gamcheon-village.png)
+
 ## Hyperopia
 
-I tend to get stuck on getting tiny details perfectly right while losing sight of the big picture. This often produces highly detailed turds. I quite literally miss the forest for the trees. It's a form of hyperopia, in which problems can be seen clearly at a distance, but are blurry up close.
+I tend to get stuck on getting tiny details perfectly right while losing sight of the big picture. This often produces highly detailed turds. I quite literally miss the forest for the trees. It's a form of hyperopia: problems are clearly visible from a distance, but blurry up close.
 
 Our painting teacher frequently made us take a few steps back from the canvas. The distance helps you notice structural flaws in your work.
 
 I have learned to get the broad strokes right before sweating the small stuff. If a drawing feels off, I allow space and time to highlight mistakes that I'm too close to the canvas to see.
+
+![Sketch of a sleeping dog](/images/illustrations/sketch-dog-sleeping.png)
 
 ## Do the thing
 
 Above all, do the thing. If you fancy yourself an artist, *make art*. A painter paints. Buying fancy brushes is not painting. Going to art museums is not painting. Following creators is not painting.
 
 For me, doing the thing meant carrying a sketchbook around and using it. It meant making a space for art in my apartment and in my calendar. I did end up buying better pens and better paint, but that came later, when I knew how to use them.
+
+![Sketch of Nizza in Frankfurt](/images/illustrations/sketch-of-frankfurt-nizza.png)
 
 I used to draw on lined paper with a mechanical pencil. It was good enough for all of my childhood. I try to remember that when I fuss about pigment and paper quality. If anything, cheap art supplies encourage you to waste them and experiment more.
 
