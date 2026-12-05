@@ -33,7 +33,7 @@ export default {
         }
 
         for (const name of noteImageNames) {
-            if (!name || name.includes("/") || name.includes("\\")) {
+            if (!name || name.includes("..") || name.includes("\\") || name.startsWith("/") || name.endsWith("/")) {
                 return jsonResponse(400, { error: "Invalid image name" });
             }
         }
@@ -44,12 +44,10 @@ export default {
             }
         }
 
-        const notePath = getNotePath();
-
         try {
             const [imageTaken, noteBlob, imageBlobs] = await Promise.all([
                 Promise.all(noteImageNames.map(name => imageExists(name, env.GH_PERSONAL_ACCESS_TOKEN))),
-                addNote(noteBody, env.GH_PERSONAL_ACCESS_TOKEN),
+                noteBody ? addNote(noteBody, env.GH_PERSONAL_ACCESS_TOKEN) : Promise.resolve(null),
                 addImages(noteImages, env.GH_PERSONAL_ACCESS_TOKEN),
             ]);
 
@@ -59,15 +57,12 @@ export default {
             }
 
             const imagePaths = noteImageNames.map(name => `content/images/${name}`);
+            const notePath = noteBody ? getNotePath() : null;
+            const changes = imagePaths.map((path, i) => ({ path, blob: imageBlobs[i] }));
+            if (noteBlob) changes.unshift({ path: notePath, blob: noteBlob });
 
-            const newCommit = await commitChanges(
-                [
-                    { path: notePath, blob: noteBlob },
-                    ...imagePaths.map((path, i) => ({ path, blob: imageBlobs[i] })),
-                ],
-                "Publish new note through upload tool",
-                env.GH_PERSONAL_ACCESS_TOKEN
-            );
+            const commitMessage = noteBody ? "Publish new note through upload tool" : "Upload images through upload tool";
+            const newCommit = await commitChanges(changes, commitMessage, env.GH_PERSONAL_ACCESS_TOKEN);
 
             return jsonResponse(200, {
                 note: notePath,
@@ -96,7 +91,8 @@ async function getMainRef(personalAccessToken) {
 }
 
 async function imageExists(name, personalAccessToken) {
-    const path = `${GITHUB_REPO_PATH}/contents/content/images/${encodeURIComponent(name)}`;
+    const encodedName = name.split("/").map(encodeURIComponent).join("/");
+    const path = `${GITHUB_REPO_PATH}/contents/content/images/${encodedName}`;
     return (await githubApiRequest("GET", path, null, personalAccessToken, true)) !== null;
 }
 

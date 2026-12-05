@@ -14,12 +14,11 @@
 
             <div class="form-group">
                 <label for="field-template">Template</label>
-                <select id="field-template" v-model="template">
+                <select id="field-template" name="template" v-model="template">
                     <option value="none">No template</option>
                     <option value="quote">Quote</option>
                 </select>
             </div>
-
             <div v-if="template === 'none'">
                 <div class="form-group">
                     <label for="field-body">Body</label>
@@ -28,21 +27,41 @@
 
                 <div class="form-group">
                     <label for="field-images">Images</label>
-                    <input type="file" id="field-images" ref="images" @change="onImageChange" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" multiple>
+                    <input type="file" id="field-images" name="images" ref="images" @change="onImageChange" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" multiple>
                 </div>
 
-                <div class="form-group" v-if="items.length">
-                    <label>Previews</label>
-                    <div>
-                        <figure v-for="(item, i) in items" :key="item.url">
-                            <img :src="item.url" :alt="'Preview of ' + item.name">
-                            <figcaption>
-                                <input type="text" :value="item.name" @input="renameItem(i, $event.target.value)">
-                                <small v-text="' (' + Math.round(item.file.size / 1024) + ' KB)'"></small>
-                            </figcaption>
-                        </figure>
+                <fieldset v-for="(item, index) in items" :key="index">
+                    <legend>Image <span v-text="index + 1"></span></legend>
+
+                    <div class="form-group">
+                        <label>Type</label>
+                        <div>
+                            <label><input type="radio" :name="'type-' + index" value="normal" v-model="item.type" @change="onTypeChange(index)"> Normal</label>
+                            <label><input type="radio" :name="'type-' + index" value="illustration" v-model="item.type" @change="onTypeChange(index)"> Illustration</label>
+                        </div>
                     </div>
-                </div>
+
+                    <div class="form-group">
+                        <label>Filename</label>
+                        <input type="text" :value="item.name" @input="renameItem(index, $event.target.value)" autocomplete="off">
+                    </div>
+
+                    <div class="form-group">
+                        <label>Preview</label>
+                        <canvas ref="previewCanvases"></canvas>
+                    </div>
+
+                    <template v-if="item.type === 'illustration'">
+                        <div class="form-group">
+                            <label>Transparency threshold</label>
+                            <input type="range" min="0" max="255" v-model.number="item.transparentAbove" @input="schedulePreviewRerender(index)">
+                        </div>
+                        <div class="form-group">
+                            <label>Opacity threshold</label>
+                            <input type="range" min="0" max="255" v-model.number="item.opaqueBelow" @input="schedulePreviewRerender(index)">
+                        </div>
+                    </template>
+                </fieldset>
             </div>
 
             <div v-else-if="template === 'quote'">
@@ -72,22 +91,43 @@
     <script>{% include '/_vue.min.js' %}</script>
 
     {% queueJs %}
-        const MAX_EDGE = 2000;
+        const MAX_WIDTH = 2000;
 
         function sanitize(name) {
             return name.toLowerCase().replace(/\s+/g, "-").replace(/[^a-z0-9.-]/g, "").replace(/-+/g, "-");
         }
 
-        async function resize(file) {
-            const bitmap = await createImageBitmap(file, { imageOrientation: "from-image" });
-            const scale = Math.min(1, MAX_EDGE / Math.max(bitmap.width, bitmap.height));
-            const w = Math.round(bitmap.width * scale);
-            const h = Math.round(bitmap.height * scale);
-            const canvas = new OffscreenCanvas(w, h);
-            canvas.getContext("2d").drawImage(bitmap, 0, 0, w, h);
-            bitmap.close();
-            const type = file.type === "image/png" ? "image/png" : "image/jpeg";
-            return canvas.convertToBlob({ type, quality: 0.9 });
+        async function decodeToBitmap(imageFile, maxWidthPixels) {
+            const originalBitmap = await createImageBitmap(imageFile, { imageOrientation: "from-image" });
+            const scaleFactor = Math.min(1, maxWidthPixels / originalBitmap.width);
+            if (scaleFactor === 1) return originalBitmap;
+            const scaledWidth = Math.round(originalBitmap.width * scaleFactor);
+            const scaledHeight = Math.round(originalBitmap.height * scaleFactor);
+            const scaledBitmap = await createImageBitmap(originalBitmap, { resizeWidth: scaledWidth, resizeHeight: scaledHeight, resizeQuality: "high" });
+            originalBitmap.close();
+            return scaledBitmap;
+        }
+
+        function applyIllustrationEffect(context, width, height, params) {
+            const imageData = context.getImageData(0, 0, width, height);
+            const pixels = imageData.data;
+            const top = params.transparentAbove;
+            const bottom = params.opaqueBelow;
+            const span = Math.max(1, top - bottom);
+
+            for (let i = 0; i < pixels.length; i += 4) {
+                const brightness = (pixels[i] + pixels[i + 1] + pixels[i + 2]) / 3;
+                let alpha;
+                if (brightness <= bottom) alpha = 255;
+                else if (brightness >= top) alpha = 0;
+                else alpha = Math.round(((top - brightness) / span) * 255);
+                pixels[i] = 0;
+                pixels[i + 1] = 0;
+                pixels[i + 2] = 0;
+                pixels[i + 3] = alpha;
+            }
+
+            context.putImageData(imageData, 0, 0);
         }
 
         new Vue({
@@ -104,35 +144,138 @@
                 message: { text: "", type: "" },
             },
             methods: {
-                onImageChange(event) {
+                imageFileExtension(item) {
+                    if (item.type === "illustration") return "png";
+                    return item.file.type === "image/png" ? "png" : "jpg";
+                },
+                imageUploadPath(item) {
+                    const extension = this.imageFileExtension(item);
+                    return item.type === "illustration" ? `illustrations/${item.name}.${extension}` : `${item.name}.${extension}`;
+                },
+                imageMarkdownUrl(item) {
+                    return `/images/${this.imageUploadPath(item)}`;
+                },
+                async onImageChange(event) {
                     const files = Array.from(event.target.files);
                     if (!files.length) return;
-                    this.items.forEach(item => URL.revokeObjectURL(item.url));
-                    const refs = Array.from(this.body.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)).map(m => m[1]);
-                    let appended = "";
-                    this.items = files.map((file, i) => {
-                        const ext = file.type === "image/png" ? "png" : "jpg";
-                        let name;
-                        if (i < refs.length) {
-                            const refName = refs[i].replace(/^\/images\//, "");
-                            name = refName.replace(/\.[^.]+$/, "") + "." + ext;
-                            const newRef = `/images/${name}`;
-                            if (newRef !== refs[i]) {
-                                this.body = this.body.replace(`](${refs[i]})`, `](${newRef})`);
+                    this.items.forEach(item => {
+                        URL.revokeObjectURL(item.url);
+                        if (item.bitmap) item.bitmap.close();
+                    });
+                    const existingImageUrls = Array.from(this.body.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)).map(match => match[1]);
+                    const newItems = [];
+                    for (let i = 0; i < files.length; i++) {
+                        const file = files[i];
+                        let name, type;
+                        if (i < existingImageUrls.length) {
+                            const existingUrl = existingImageUrls[i];
+                            const illustrationMatch = existingUrl.match(/^\/images\/illustrations\/(.+)\.[^./]+$/);
+                            if (illustrationMatch) {
+                                type = "illustration";
+                                name = illustrationMatch[1];
+                            } else {
+                                type = "normal";
+                                name = existingUrl.replace(/^\/images\//, "").replace(/\.[^./]+$/, "");
                             }
                         } else {
-                            name = sanitize(file.name).replace(/\.[^.]+$/, "") + "." + ext;
-                            appended += `\n![](/images/${name})`;
+                            type = "normal";
+                            name = sanitize(file.name).replace(/\.[^.]+$/, "");
                         }
-                        return { file, name, url: URL.createObjectURL(file) };
-                    });
+                        let bitmap;
+                        try {
+                            bitmap = await decodeToBitmap(file, MAX_WIDTH);
+                        } catch (error) {
+                            this.message = { text: `Can't read ${file.name}: ${error.message || error}`, type: "error" };
+                            if (this.$refs.images) this.$refs.images.value = "";
+                            return;
+                        }
+                        const item = {
+                            file,
+                            bitmap,
+                            name,
+                            type,
+                            url: URL.createObjectURL(file),
+                            bodyImageUrl: "",
+                            transparentAbove: 200,
+                            opaqueBelow: 80,
+                            previewPending: false,
+                        };
+                        item.bodyImageUrl = this.imageMarkdownUrl(item);
+                        if (i < existingImageUrls.length && existingImageUrls[i] !== item.bodyImageUrl) {
+                            this.body = this.body.replace(`](${existingImageUrls[i]})`, `](${item.bodyImageUrl})`);
+                        }
+                        newItems.push(item);
+                    }
+                    const appended = newItems.slice(existingImageUrls.length).map(item => `![](${item.bodyImageUrl})`).join("\n");
                     if (appended) {
-                        const sep = this.body ? "\n\n" : "";
-                        this.body = this.body + sep + appended.trimStart();
+                        const separator = this.body ? "\n\n" : "";
+                        this.body = this.body + separator + appended;
+                    }
+                    this.message = { text: "", type: "" };
+                    this.items = newItems;
+                    await this.$nextTick();
+                    this.items.forEach((_, index) => this.renderPreview(index));
+                },
+                renameItem(index, value) {
+                    this.items[index].name = sanitize(value).replace(/\.[^.]+$/, "");
+                    this.updateImageUrlInBody(index);
+                },
+                onTypeChange(index) {
+                    this.updateImageUrlInBody(index);
+                    this.$nextTick(() => this.renderPreview(index));
+                },
+                updateImageUrlInBody(index) {
+                    const item = this.items[index];
+                    const newUrl = this.imageMarkdownUrl(item);
+                    if (item.bodyImageUrl && item.bodyImageUrl !== newUrl) {
+                        this.body = this.body.split(item.bodyImageUrl).join(newUrl);
+                    }
+                    item.bodyImageUrl = newUrl;
+                },
+                schedulePreviewRerender(index) {
+                    const item = this.items[index];
+                    if (item.previewPending) return;
+                    item.previewPending = true;
+                    requestAnimationFrame(() => {
+                        item.previewPending = false;
+                        this.renderPreview(index);
+                    });
+                },
+                renderPreview(index) {
+                    const canvases = this.$refs.previewCanvases;
+                    if (!canvases) return;
+                    const canvas = Array.isArray(canvases) ? canvases[index] : canvases;
+                    const item = this.items[index];
+                    if (!canvas || !item || !item.bitmap) return;
+                    const width = item.bitmap.width;
+                    const height = item.bitmap.height;
+                    canvas.width = width;
+                    canvas.height = height;
+                    const context = canvas.getContext("2d");
+                    context.clearRect(0, 0, width, height);
+                    context.drawImage(item.bitmap, 0, 0);
+                    if (item.type === "illustration") {
+                        applyIllustrationEffect(context, width, height, {
+                            transparentAbove: item.transparentAbove,
+                            opaqueBelow: item.opaqueBelow,
+                        });
                     }
                 },
-                renameItem(i, value) {
-                    this.items[i].name = sanitize(value);
+                async renderItemBlob(item) {
+                    const width = item.bitmap.width;
+                    const height = item.bitmap.height;
+                    const canvas = new OffscreenCanvas(width, height);
+                    const context = canvas.getContext("2d");
+                    context.drawImage(item.bitmap, 0, 0);
+                    if (item.type === "illustration") {
+                        applyIllustrationEffect(context, width, height, {
+                            transparentAbove: item.transparentAbove,
+                            opaqueBelow: item.opaqueBelow,
+                        });
+                        return canvas.convertToBlob({ type: "image/png" });
+                    }
+                    const type = item.file.type === "image/png" ? "image/png" : "image/jpeg";
+                    return canvas.convertToBlob({ type, quality: 0.9 });
                 },
                 buildBody() {
                     if (this.template === "quote") {
@@ -143,43 +286,51 @@
                     return this.body.trim();
                 },
                 async submit() {
+                    this.message = { text: "", type: "" };
+                    this.submitting = true;
+                    try {
+                        await this.submitNote();
+                    } catch (error) {
+                        this.message = { text: `Network or browser error: ${error.message || String(error)}`, type: "error" };
+                    } finally {
+                        this.submitting = false;
+                    }
+                },
+                async submitNote() {
                     const body = this.buildBody();
                     if (!body && this.items.length === 0) {
                         this.message = { text: "Add some text or an image.", type: "error" };
                         return;
                     }
 
-                    this.submitting = true;
-                    try {
-                        const blobs = await Promise.all(this.items.map(({ file }) => resize(file)));
-                        const fd = new FormData();
-                        fd.append("password", this.password);
-                        fd.append("body", body);
-                        this.items.forEach(({ name }, i) => {
-                            fd.append("image", blobs[i], name);
-                            fd.append("imagename", name);
+                    const blobs = await Promise.all(this.items.map(item => this.renderItemBlob(item)));
+                    const formData = new FormData();
+                    formData.append("password", this.password);
+                    formData.append("body", body);
+                    this.items.forEach((item, index) => {
+                        const path = this.imageUploadPath(item);
+                        formData.append("image", blobs[index], path);
+                        formData.append("imagename", path);
+                    });
+                    const response = await fetch("/api/note", { method: "POST", body: formData });
+                    const data = await response.json().catch(() => null);
+                    if (!response.ok) {
+                        const detail = data?.error || `HTTP ${response.status} ${response.statusText || "no error message"}`;
+                        this.message = { text: `Publish failed: ${detail}`, type: "error" };
+                    } else if (!data || !data.commit_url) {
+                        this.message = { text: `Publish failed: server returned an unexpected response (HTTP ${response.status}).`, type: "error" };
+                    } else {
+                        this.message = { text: `Published ${data.note || data.images.join(", ")}.`, type: "success" };
+                        this.body = "";
+                        this.quote = "";
+                        this.author = "";
+                        this.url = "";
+                        this.items.forEach(item => {
+                            URL.revokeObjectURL(item.url);
+                            if (item.bitmap) item.bitmap.close();
                         });
-                        const res = await fetch("/api/note", { method: "POST", body: fd });
-                        const data = await res.json().catch(() => null);
-                        if (!res.ok) {
-                            const detail = data?.error || `HTTP ${res.status} ${res.statusText || "no error message"}`;
-                            this.message = { text: `Publish failed: ${detail}`, type: "error" };
-                        } else if (!data || !data.note) {
-                            this.message = { text: `Publish failed: server returned an unexpected response (HTTP ${res.status}).`, type: "error" };
-                        } else {
-                            this.message = { text: `Published ${data.note}.`, type: "success" };
-                            this.body = "";
-                            this.quote = "";
-                            this.author = "";
-                            this.url = "";
-                            this.items.forEach(item => URL.revokeObjectURL(item.url));
-                            this.items = [];
-                            if (this.$refs.images) this.$refs.images.value = "";
-                        }
-                    } catch (err) {
-                        this.message = { text: `Network or browser error: ${err.message || String(err)}`, type: "error" };
-                    } finally {
-                        this.submitting = false;
+                        this.items = [];
+                        if (this.$refs.images) this.$refs.images.value = "";
                     }
                 },
             },

@@ -302,6 +302,10 @@ form{
         color: var(--color-text-strong);
     }
 
+    input, textarea, select{
+        font: var(--font-data);
+    }
+
     button{
         appearance: none;
         background: var(--color-background-inverted);
@@ -343,6 +347,28 @@ form{
         width: auto;
         max-width: 100%;
         max-height: 70vh;
+    }
+
+    fieldset{
+        border: var(--border-light);
+        border-radius: var(--border-radius);
+        padding: 0 var(--spacing-text-m) var(--spacing-text-m);
+        margin: var(--spacing-text-m) 0;
+
+        legend{
+            color: var(--color-text-strong);
+            padding: 0 var(--spacing-text-s);
+        }
+    }
+
+    canvas{
+        display: block;
+        width: 100%;
+        max-width: 100%;
+        height: auto;
+        border: var(--border-light);
+        border-radius: var(--border-radius);
+        background: #f6f5f1;
     }
 }
 
