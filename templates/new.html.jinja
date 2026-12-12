@@ -30,20 +30,20 @@
                     <input type="file" id="field-images" name="images" ref="images" @change="onImageChange" accept="image/jpeg,image/png,image/webp,image/gif,image/heic,image/heif,.heic,.heif" multiple>
                 </div>
 
-                <fieldset v-for="(item, index) in items" :key="index">
+                <fieldset v-for="(upload, index) in uploads" :key="index">
                     <legend>Image <span v-text="index + 1"></span></legend>
 
                     <div class="form-group">
                         <label>Type</label>
                         <div>
-                            <label><input type="radio" :name="'type-' + index" value="normal" v-model="item.type" @change="onTypeChange(index)"> Normal</label>
-                            <label><input type="radio" :name="'type-' + index" value="illustration" v-model="item.type" @change="onTypeChange(index)"> Illustration</label>
+                            <label><input type="radio" :name="'type-' + index" value="normal" v-model="upload.type" @change="onTypeChange(index)"> Normal</label>
+                            <label><input type="radio" :name="'type-' + index" value="illustration" v-model="upload.type" @change="onTypeChange(index)"> Illustration</label>
                         </div>
                     </div>
 
                     <div class="form-group">
                         <label>Filename</label>
-                        <input type="text" :value="item.name" @input="renameItem(index, $event.target.value)" autocomplete="off">
+                        <input type="text" :value="upload.name" @input="renameUpload(index, $event.target.value)" autocomplete="off">
                     </div>
 
                     <div class="form-group">
@@ -51,16 +51,18 @@
                         <canvas ref="previewCanvases"></canvas>
                     </div>
 
-                    <template v-if="item.type === 'illustration'">
+                    <template v-if="upload.type === 'illustration'">
                         <div class="form-group">
                             <label>Transparency threshold</label>
-                            <input type="range" min="0" max="255" v-model.number="item.transparentAbove" @input="schedulePreviewRerender(index)">
+                            <input type="range" min="0" max="255" v-model.number="upload.transparentAbove" @input="schedulePreviewRerender(index)">
                         </div>
                         <div class="form-group">
                             <label>Opacity threshold</label>
-                            <input type="range" min="0" max="255" v-model.number="item.opaqueBelow" @input="schedulePreviewRerender(index)">
+                            <input type="range" min="0" max="255" v-model.number="upload.opaqueBelow" @input="schedulePreviewRerender(index)">
                         </div>
                     </template>
+
+                    <button type="button" @click="removeUpload(index)">Remove image</button>
                 </fieldset>
             </div>
 
@@ -139,31 +141,31 @@
                 author: "",
                 url: "",
                 password: "",
-                items: [],
+                uploads: [],
                 submitting: false,
                 message: { text: "", type: "" },
             },
             methods: {
-                imageFileExtension(item) {
-                    if (item.type === "illustration") return "png";
-                    return item.file.type === "image/png" ? "png" : "jpg";
+                imageFileExtension(upload) {
+                    if (upload.type === "illustration") return "png";
+                    return upload.file.type === "image/png" ? "png" : "jpg";
                 },
-                imageUploadPath(item) {
-                    const extension = this.imageFileExtension(item);
-                    return item.type === "illustration" ? `illustrations/${item.name}.${extension}` : `${item.name}.${extension}`;
+                imageUploadPath(upload) {
+                    const extension = this.imageFileExtension(upload);
+                    return upload.type === "illustration" ? `illustrations/${upload.name}.${extension}` : `${upload.name}.${extension}`;
                 },
-                imageMarkdownUrl(item) {
-                    return `/images/${this.imageUploadPath(item)}`;
+                imageMarkdownUrl(upload) {
+                    return `/images/${this.imageUploadPath(upload)}`;
                 },
                 async onImageChange(event) {
                     const files = Array.from(event.target.files);
                     if (!files.length) return;
-                    this.items.forEach(item => {
-                        URL.revokeObjectURL(item.url);
-                        if (item.bitmap) item.bitmap.close();
+                    this.uploads.forEach(upload => {
+                        URL.revokeObjectURL(upload.url);
+                        if (upload.bitmap) upload.bitmap.close();
                     });
                     const existingImageUrls = Array.from(this.body.matchAll(/!\[[^\]]*\]\(([^)]+)\)/g)).map(match => match[1]);
-                    const newItems = [];
+                    const newUploads = [];
                     for (let i = 0; i < files.length; i++) {
                         const file = files[i];
                         let name, type;
@@ -189,7 +191,7 @@
                             if (this.$refs.images) this.$refs.images.value = "";
                             return;
                         }
-                        const item = {
+                        const upload = {
                             file,
                             bitmap,
                             name,
@@ -200,44 +202,58 @@
                             opaqueBelow: 80,
                             previewPending: false,
                         };
-                        item.bodyImageUrl = this.imageMarkdownUrl(item);
-                        if (i < existingImageUrls.length && existingImageUrls[i] !== item.bodyImageUrl) {
-                            this.body = this.body.replace(`](${existingImageUrls[i]})`, `](${item.bodyImageUrl})`);
+                        upload.bodyImageUrl = this.imageMarkdownUrl(upload);
+                        if (i < existingImageUrls.length && existingImageUrls[i] !== upload.bodyImageUrl) {
+                            this.body = this.body.replace(`](${existingImageUrls[i]})`, `](${upload.bodyImageUrl})`);
                         }
-                        newItems.push(item);
+                        newUploads.push(upload);
                     }
-                    const appended = newItems.slice(existingImageUrls.length).map(item => `![](${item.bodyImageUrl})`).join("\n");
+                    const appended = newUploads.slice(existingImageUrls.length).map(upload => `![](${upload.bodyImageUrl})`).join("\n");
                     if (appended) {
                         const separator = this.body ? "\n\n" : "";
                         this.body = this.body + separator + appended;
                     }
                     this.message = { text: "", type: "" };
-                    this.items = newItems;
+                    this.uploads = newUploads;
                     await this.$nextTick();
-                    this.items.forEach((_, index) => this.renderPreview(index));
+                    this.uploads.forEach((_, index) => this.renderPreview(index));
                 },
-                renameItem(index, value) {
-                    this.items[index].name = sanitize(value).replace(/\.[^.]+$/, "");
+                renameUpload(index, value) {
+                    this.uploads[index].name = sanitize(value).replace(/\.[^.]+$/, "");
                     this.updateImageUrlInBody(index);
+                },
+                removeUpload(index) {
+                    const upload = this.uploads[index];
+                    const marker = `![](${upload.bodyImageUrl})`;
+                    const position = this.body.indexOf(marker);
+                    if (position !== -1) {
+                        let end = position + marker.length;
+                        if (this.body[end] === "\n") end += 1;
+                        this.body = this.body.slice(0, position) + this.body.slice(end);
+                    }
+                    URL.revokeObjectURL(upload.url);
+                    if (upload.bitmap) upload.bitmap.close();
+                    this.uploads.splice(index, 1);
+                    if (this.uploads.length === 0 && this.$refs.images) this.$refs.images.value = "";
                 },
                 onTypeChange(index) {
                     this.updateImageUrlInBody(index);
                     this.$nextTick(() => this.renderPreview(index));
                 },
                 updateImageUrlInBody(index) {
-                    const item = this.items[index];
-                    const newUrl = this.imageMarkdownUrl(item);
-                    if (item.bodyImageUrl && item.bodyImageUrl !== newUrl) {
-                        this.body = this.body.split(item.bodyImageUrl).join(newUrl);
+                    const upload = this.uploads[index];
+                    const newUrl = this.imageMarkdownUrl(upload);
+                    if (upload.bodyImageUrl && upload.bodyImageUrl !== newUrl) {
+                        this.body = this.body.split(upload.bodyImageUrl).join(newUrl);
                     }
-                    item.bodyImageUrl = newUrl;
+                    upload.bodyImageUrl = newUrl;
                 },
                 schedulePreviewRerender(index) {
-                    const item = this.items[index];
-                    if (item.previewPending) return;
-                    item.previewPending = true;
+                    const upload = this.uploads[index];
+                    if (upload.previewPending) return;
+                    upload.previewPending = true;
                     requestAnimationFrame(() => {
-                        item.previewPending = false;
+                        upload.previewPending = false;
                         this.renderPreview(index);
                     });
                 },
@@ -245,36 +261,36 @@
                     const canvases = this.$refs.previewCanvases;
                     if (!canvases) return;
                     const canvas = Array.isArray(canvases) ? canvases[index] : canvases;
-                    const item = this.items[index];
-                    if (!canvas || !item || !item.bitmap) return;
-                    const width = item.bitmap.width;
-                    const height = item.bitmap.height;
+                    const upload = this.uploads[index];
+                    if (!canvas || !upload || !upload.bitmap) return;
+                    const width = upload.bitmap.width;
+                    const height = upload.bitmap.height;
                     canvas.width = width;
                     canvas.height = height;
                     const context = canvas.getContext("2d");
                     context.clearRect(0, 0, width, height);
-                    context.drawImage(item.bitmap, 0, 0);
-                    if (item.type === "illustration") {
+                    context.drawImage(upload.bitmap, 0, 0);
+                    if (upload.type === "illustration") {
                         applyIllustrationEffect(context, width, height, {
-                            transparentAbove: item.transparentAbove,
-                            opaqueBelow: item.opaqueBelow,
+                            transparentAbove: upload.transparentAbove,
+                            opaqueBelow: upload.opaqueBelow,
                         });
                     }
                 },
-                async renderItemBlob(item) {
-                    const width = item.bitmap.width;
-                    const height = item.bitmap.height;
+                async renderUploadBlob(upload) {
+                    const width = upload.bitmap.width;
+                    const height = upload.bitmap.height;
                     const canvas = new OffscreenCanvas(width, height);
                     const context = canvas.getContext("2d");
-                    context.drawImage(item.bitmap, 0, 0);
-                    if (item.type === "illustration") {
+                    context.drawImage(upload.bitmap, 0, 0);
+                    if (upload.type === "illustration") {
                         applyIllustrationEffect(context, width, height, {
-                            transparentAbove: item.transparentAbove,
-                            opaqueBelow: item.opaqueBelow,
+                            transparentAbove: upload.transparentAbove,
+                            opaqueBelow: upload.opaqueBelow,
                         });
                         return canvas.convertToBlob({ type: "image/png" });
                     }
-                    const type = item.file.type === "image/png" ? "image/png" : "image/jpeg";
+                    const type = upload.file.type === "image/png" ? "image/png" : "image/jpeg";
                     return canvas.convertToBlob({ type, quality: 0.9 });
                 },
                 buildBody() {
@@ -298,17 +314,17 @@
                 },
                 async submitNote() {
                     const body = this.buildBody();
-                    if (!body && this.items.length === 0) {
+                    if (!body && this.uploads.length === 0) {
                         this.message = { text: "Add some text or an image.", type: "error" };
                         return;
                     }
 
-                    const blobs = await Promise.all(this.items.map(item => this.renderItemBlob(item)));
+                    const blobs = await Promise.all(this.uploads.map(upload => this.renderUploadBlob(upload)));
                     const formData = new FormData();
                     formData.append("password", this.password);
                     formData.append("body", body);
-                    this.items.forEach((item, index) => {
-                        const path = this.imageUploadPath(item);
+                    this.uploads.forEach((upload, index) => {
+                        const path = this.imageUploadPath(upload);
                         formData.append("image", blobs[index], path);
                         formData.append("imagename", path);
                     });
@@ -325,11 +341,11 @@
                         this.quote = "";
                         this.author = "";
                         this.url = "";
-                        this.items.forEach(item => {
-                            URL.revokeObjectURL(item.url);
-                            if (item.bitmap) item.bitmap.close();
+                        this.uploads.forEach(upload => {
+                            URL.revokeObjectURL(upload.url);
+                            if (upload.bitmap) upload.bitmap.close();
                         });
-                        this.items = [];
+                        this.uploads = [];
                         if (this.$refs.images) this.$refs.images.value = "";
                     }
                 },
