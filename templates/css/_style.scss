@@ -509,7 +509,6 @@ figcaption {
         display: grid;
         grid-template-columns: 4ch 1fr;
         grid-gap: 0 var(--spacing-text-m);
-        align-items: first baseline;
 
         &:before { content: ''; }
 
@@ -525,7 +524,8 @@ figcaption {
         grid-row-end: span 10;
         color: var(--color-text-light);
         font-size: var(--font-size-data);
-        line-height: 1.4em;
+        line-height: var(--line-height);
+        margin-top: calc(1.4rem - 1lh);
     }
 
     &:not(.notes) {
